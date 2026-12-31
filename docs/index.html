@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f6f9">
+<meta name="description" content="Inspect MCP traces in your browser. Pair JSON-RPC requests and replies, find failed tools and export a summary without payloads.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>MCP Trace Desk · Local trace explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23262737'/%3E%3Cpath d='M6 10h10m-5 6h12m-7 6h10' stroke='%239d99ff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1-1.2 2M12 17h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m5 19 14-14M8 5h11v11"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<header><div class="wrap nav">
+  <div class="brand"><span class="mark"><i></i><i></i><i></i></span>MCP Trace Desk</div>
+  <div class="links"><span class="local"><svg><use href="#lock"/></svg>Local only</span>
+  <button class="plain" id="guide" aria-label="Format guide"><svg><use href="#help"/></svg><span>Format guide</span></button>
+  <a href="https://github.com/GhostLORD-Void/mcp-trace-desk" target="_blank" rel="noreferrer">GitHub<svg><use href="#arrow"/></svg></a></div>
+</div></header>
+<main class="wrap">
+  <section class="heading">
+    <div><div class="title"><h1>Trace explorer</h1><span id="source">Demo trace</span></div>
+    <p id="meta" aria-live="polite">Inspect a local JSON-RPC session.</p></div>
+    <div class="actions">
+      <div class="export"><button id="exports" aria-expanded="false" aria-controls="options"><svg class="flip"><use href="#upload"/></svg>Export ▾</button>
+      <div id="options" hidden><button id="json">JSON summary</button><button id="markdown">Markdown report</button><button id="copyReport">Copy Markdown</button></div></div>
+      <button class="primary" id="import"><svg><use href="#upload"/></svg>Import trace</button>
+    </div>
+  </section>
+  <section class="metrics" aria-label="Session metrics">
+    <article><span><svg><use href="#pulse"/></svg>Requests</span><strong id="total"></strong><div id="shape" aria-hidden="true"></div></article>
+    <article><span><i class="dot ok"></i>Success rate</span><strong id="success"></strong><small id="ratio"></small></article>
+    <article><span><svg><use href="#clock"/></svg>P95 latency</span><strong id="p95"></strong><small id="median"></small></article>
+    <article><span><i class="dot failed"></i>Failed</span><strong id="failures"></strong><small id="waiting"></small></article>
+  </section>
+  <details id="warnings" hidden><summary></summary><ol></ol></details>
+  <div class="desk">
+    <section class="panel table">
+      <div class="tools">
+        <div id="filters" role="group" aria-label="Filter requests">
+          <button data-state="all" aria-pressed="true">All <span></span></button>
+          <button data-state="failed" aria-pressed="false">Failed <span></span></button>
+          <button data-state="pending" aria-pressed="false">Pending <span></span></button>
+          <button data-state="ambiguous" aria-pressed="false" hidden>Ambiguous <span></span></button>
+        </div>
+        <label class="query"><svg><use href="#search"/></svg><input type="search" id="query" aria-label="Search requests" placeholder="Find a request" autocomplete="off" maxlength="160"></label>
+      </div>
+      <div class="row legend"><span>Request</span><div id="axis"></div><button id="order" aria-label="Sort by duration">Duration <span></span></button></div>
+      <div id="rows" aria-label="Requests"></div>
+      <div class="bottom"><span id="count" aria-live="polite"></span><div><button id="prev">Previous</button><button id="next">Next</button></div></div>
+    </section>
+    <aside class="panel" id="inspector" tabindex="-1">
+      <div class="asideTitle"><span>Request details</span><span class="mini" id="ordinal"></span></div>
+      <div id="detail"></div>
+    </aside>
+  </div>
+  <footer><span>Parsed on this device. Reports include aggregate counts and timings only.</span><button id="reset" class="plain">Reload demo</button></footer>
+  <noscript>Turn on JavaScript to inspect traces, or run the included Node.js CLI.</noscript>
+</main>
+<dialog id="load">
+  <div class="dhead"><h2>Import trace</h2><button class="plain close" aria-label="Close">×</button></div>
+  <p>Open a JSON or JSONL file, or paste messages below. Up to 5 MiB and 20,000 events.</p>
+  <label id="drop"><svg><use href="#upload"/></svg><span id="filename">Choose a file or drop it here</span><input id="file" type="file" accept=".json,.jsonl,.ndjson,.txt,application/json"></label>
+  <label for="paste">Trace data</label><textarea id="paste" placeholder='{"jsonrpc":"2.0","id":1,"method":"tools/list"}' spellcheck="false" autocomplete="off" autocorrect="off"></textarea>
+  <p id="inputError" role="alert"></p>
+  <div class="dialogBtns"><button class="plain" id="example">Use example</button><button id="run" class="primary">Analyze trace</button></div>
+</dialog>
+<dialog id="manual">
+  <div class="dhead"><h2>Trace format</h2><button class="plain close" aria-label="Close">×</button></div>
+  <p>Paste a JSON array or one JSON-RPC 2.0 message per line. Add <code>ts</code> in milliseconds or an ISO 8601 timestamp with a time zone for latency.</p>
+  <pre>{"ts":10,"message":{"jsonrpc":"2.0","id":1,"method":"tools/list"}}
+{"ts":65,"message":{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}}</pre>
+  <p>For concurrent sessions use <code>session</code>. For bidirectional calls set <code>direction</code> on each event to <code>client-&gt;server</code> or <code>server-&gt;client</code>. Keep events in capture order.</p>
+  <p>Success rate uses all requests. P95 uses timed replies, including errors. A pending request means no reply was captured. A dashed bar extends to the end of the trace.</p>
+  <p>Redact credentials before importing. Request names appear on screen. Reports omit names, payloads, IDs and absolute timestamps.</p>
+  <button class="primary" id="tryExample">Try example</button>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
